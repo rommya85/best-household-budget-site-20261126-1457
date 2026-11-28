@@ -1,43 +1,78 @@
-// Buku Kas — entry program (Node 22, standard library only).
+// Buku Kas v2 (fix: multi-month) — entry program for
+// best-household-budget-site-20261126-1457. Node 22, standard library only.
 //
-// The site lives in app/ beside this file: plain static files a browser opens
-// at app/index.html (ES modules, CSS, no build step, nothing loaded over the
-// network). This program hands the site in: it copies app/ and screenshots/
-// to /output and writes /output/dossier.json, the summary the judge reads
-// (screenshots, first-load files and bytes, and the source), through the
-// vendored make.fun library. Leave vendor/makefun-frontend.ts untouched:
-// the scorer requires dossier.json to be byte for byte what its own copy
-// writes.
+// What it hands in: the static site in app/ beside this file (plain files a
+// browser opens at app/index.html — ES modules, CSS, no build step, nothing
+// loaded over the network), the screenshots in screenshots/, and the dossier
+// the vendored make.fun library writes from them. The library file
+// vendor/makefun-frontend.ts is untouched: the scorer requires dossier.json
+// to be byte for byte what its own copy of the library writes.
 //
-// Run it from anywhere (paths resolve from this file, never from the cwd):
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-// Serve the site locally with `node serve.ts`, then open http://localhost:8080.
+// How the entrypoint finds its files: every path resolves from this file's
+// own directory (import.meta.dirname), never from the working directory, so
+// it runs from anywhere — including the grader's `node /bot/main.ts` with
+// CWD=/. The output directory is /output, or MAKEFUN_OUTPUT_DIR outside the
+// grader: `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts`.
+//
+// No chmod anywhere in this file: the grader's /output belongs to its
+// harness, and a chmod of a directory the program does not own fails the
+// run (EPERM). Files the program creates here are readable by everyone
+// under the default umask, and the copied files keep their repository modes.
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { buildDossier } from './vendor/makefun-frontend.ts';
+import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { buildDossier } from "./vendor/makefun-frontend.ts";
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+// The scorer's own caps (reference/gate.json): only text_max_bytes shapes
+// the bytes; the others refuse an entry the scorer would refuse — more than
+// 3 screenshots here (the parent's cap for this entry, tighter than the
+// gate's 4) or one over 256 KiB; more than 993 files and directories in
+// app/ or 16 MiB of app files. Passing the same caps here means a local run
+// fails exactly where the grader would, instead of passing locally and
+// failing there.
+const DOSSIER_CAPS = {
+  text_max_bytes: 163840,
+  screenshots: { max: 3, max_bytes: 262144 },
+  app_max_files: 993,
+  app_max_bytes: 16777216,
+};
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'app'), join(out, 'app'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+function entryRoot(): string {
+  return resolve(import.meta.dirname);
 }
 
-// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the
-// bytes; the others refuse an entry the scorer would refuse (more than 4
-// screenshots or one over 256 KiB; more than 993 files and directories in
-// app/ or 16 MiB of app files).
-writeFileSync(
-  join(out, 'dossier.json'),
-  buildDossier(out, {
-    text_max_bytes: 163840,
-    screenshots: { max: 4, max_bytes: 262144 },
-    app_max_files: 993,
-    app_max_bytes: 16777216,
-  }),
-);
+function outputDir(): string {
+  return process.env.MAKEFUN_OUTPUT_DIR
+    ? resolve(process.env.MAKEFUN_OUTPUT_DIR)
+    : "/output";
+}
+
+function copySite(root: string, out: string): void {
+  mkdirSync(out, { recursive: true });
+  cpSync(join(root, "app"), join(out, "app"), { recursive: true });
+  const shots = join(root, "screenshots");
+  if (existsSync(shots)) {
+    cpSync(shots, join(out, "screenshots"), { recursive: true });
+  }
+}
+
+function writeDossier(out: string): number {
+  const bytes = buildDossier(out, DOSSIER_CAPS);
+  writeFileSync(join(out, "dossier.json"), bytes);
+  return Buffer.byteLength(bytes);
+}
+
+function main(): void {
+  const root = entryRoot();
+  const out = outputDir();
+  copySite(root, out);
+  const dossierBytes = writeDossier(out);
+  const shotCount = existsSync(join(out, "screenshots"))
+    ? readdirSync(join(out, "screenshots")).length
+    : 0;
+  console.log(
+    `Buku Kas v2: wrote ${join(out, "dossier.json")} (${dossierBytes} bytes, ${shotCount} screenshots)`,
+  );
+}
+
+main();

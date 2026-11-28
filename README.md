@@ -8,27 +8,36 @@ Entry for the make.fun bounty [Make the best household budget site](https://make
 
 ## What it is
 
-**Buku Kas** is a household budget site for one Indonesian family, November 2026 — a
-ledger book brought to the browser. It runs entirely offline from static files: no
+**Buku Kas** is a household budget site for one Indonesian family, September–November
+2026 — a ledger book brought to the browser. It runs entirely offline from static files: no
 network requests, no account, no server. All data lives in the browser's localStorage
-on the device that opens it.
+on the device that opens it, kept separately per month.
 
 ## What it does
 
 - **Ringkasan (dashboard)** — total income, total spending, and money left this month;
   a donut chart of spending by category; the five budgets closest to their limit;
   the five most recent transactions.
+- **Pindah bulan** — a month switcher in the header moves between September, October,
+  and November 2026. Every view, every total, and every budget follows the month
+  on screen; each month keeps its own transactions and budgets, and switching
+  months never loses data. Data from the single-month v1 migrates into November
+  automatically on first load.
 - **Transaksi** — the full ledger: filter by income/expense, by category, or by search
-  text; add, edit, and delete any transaction (with a delete confirmation).
+  text; add, edit, and delete any transaction (with a delete confirmation). The
+  date picker and every new transaction stay inside the month on screen.
 - **Anggaran** — a monthly spending limit per category with a progress bar; categories
   over budget are flagged red; every limit is editable in place.
 - **Laporan** — savings rate, average daily spending, biggest category, a bar chart of
-  spending per category, the five biggest expenses, and the month's income.
+  spending per category, the five biggest expenses, and the month's income — plus a
+  month-over-month comparison: income, spending, and money left beside last month's,
+  with the change in Rupiah and percent.
 
-Seed data is a realistic November for a Jakarta household: Rp18.350.000 in, Rp13.455.000
-out, Rp4.895.000 left — with Makan di Luar and Hiburan already over budget, so the
-over-budget states are real, not staged. Everything is editable; "Kembalikan data contoh"
-in the sidebar restores the seed.
+Seed data is three realistic months for a Jakarta household: September (Rp16.800.000 in,
+Rp8.865.000 out), October (Rp17.950.000 in, Rp9.908.000 out), and November
+(Rp18.350.000 in, Rp13.455.000 out, Rp4.895.000 left — with Makan di Luar and Hiburan
+already over budget, so the over-budget states are real, not staged). Everything is
+editable; "Kembalikan data contoh" in the sidebar restores the seed for all three months.
 
 ## Run it
 
@@ -43,8 +52,8 @@ copies `app/` and `screenshots/` to `/output` and writes `dossier.json`.
 
 - `app/index.html` — the site's structure (four views, hash routing)
 - `app/style.css` — the ledger design system (system fonts only, responsive to phones)
-- `app/main.js` — state, routing, rendering, charts, CRUD, localStorage
-- `app/data.js` — seed data: categories, budgets, and 28 November transactions
+- `app/main.js` — state, month navigation, routing, rendering, charts, CRUD, localStorage
+- `app/data.js` — seed data: categories, budgets, and transactions for September, October, and November 2026
 - `screenshots/` — real renders of the site running
 - `vendor/makefun-frontend.ts` — vendored make.fun library, unchanged from the kit
 
