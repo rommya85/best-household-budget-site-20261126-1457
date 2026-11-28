@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#20503c">
-<meta name="description" content="Buku Kas — anggaran rumah tangga: catat pemasukan dan pengeluaran, pantau anggaran tiap kategori, dan lihat sisa uang bulan ini. Semua data tersimpan di perangkat Anda.">
-<title>Buku Kas — Anggaran Rumah Tangga November 2026</title>
+<meta name="description" content="Buku Kas — anggaran rumah tangga: catat pemasukan dan pengeluaran per bulan, bandingkan dengan bulan lalu, pantau anggaran tiap kategori, dan lihat sisa uang bulan ini. Semua data tersimpan di perangkat Anda.">
+<title>Buku Kas — Anggaran Rumah Tangga</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -27,7 +27,7 @@
     </nav>
     <div class="rail-foot">
       <p class="rail-month">Bulan berjalan</p>
-      <p class="rail-month-name">November 2026</p>
+      <p class="rail-month-name" id="rail-month-name">November 2026</p>
       <p class="rail-note">Data tersimpan di perangkat ini saja. Tidak ada akun, tidak ada jaringan.</p>
       <button class="btn btn-ghost" id="reset-seed" type="button">Kembalikan data contoh</button>
     </div>
@@ -38,6 +38,11 @@
       <div class="topbar-titles">
         <h1 id="page-title">Ringkasan November</h1>
         <p id="page-sub">Uang masuk, uang keluar, dan sisa untuk bulan ini.</p>
+      </div>
+      <div class="month-switch" role="group" aria-label="Pindah bulan">
+        <button type="button" class="btn-icon month-btn" id="month-prev" aria-label="Bulan sebelumnya">‹</button>
+        <span class="month-name" id="month-name" aria-live="polite">November 2026</span>
+        <button type="button" class="btn-icon month-btn" id="month-next" aria-label="Bulan berikutnya">›</button>
       </div>
       <button class="btn btn-primary" id="add-tx-top" type="button">+ Tambah transaksi</button>
     </header>
@@ -126,7 +131,7 @@
 
       <!-- ============ ANGGARAN ============ -->
       <section class="view" id="view-anggaran" aria-label="Anggaran per kategori">
-        <p class="lede">Tetapkan batas belanja tiap kategori untuk November. Batang terisi sesuai pengeluaran sejauh ini — melewati batas ditandai merah.</p>
+        <p class="lede">Tetapkan batas belanja tiap kategori untuk bulan yang sedang dibuka. Batang terisi sesuai pengeluaran sejauh ini — melewati batas ditandai merah.</p>
         <p class="budget-total" id="budget-total"></p>
         <div class="budget-grid" id="budget-grid"></div>
       </section>
@@ -152,6 +157,12 @@
         </div>
         <article class="panel">
           <div class="panel-head">
+            <h2>Dibanding bulan lalu</h2>
+          </div>
+          <div id="report-compare" aria-live="polite"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-head">
             <h2>Belanja per kategori</h2>
           </div>
           <div class="bars" id="report-bars"></div>
@@ -174,7 +185,7 @@
     </main>
 
     <footer class="foot">
-      <p>Buku Kas — dibuat untuk satu rumah tangga, satu bulan, tanpa server. Data Anda tidak pernah keluar dari perangkat ini.</p>
+      <p>Buku Kas — dibuat untuk satu rumah tangga, dari bulan ke bulan, tanpa server. Data Anda tidak pernah keluar dari perangkat ini.</p>
     </footer>
   </div>
 </div>

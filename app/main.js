@@ -1,11 +1,15 @@
-// Buku Kas — logika aplikasi. Semua data tersimpan di localStorage perangkat ini.
-// Tidak ada permintaan jaringan: situs jalan penuh dari file-nya sendiri.
+// Buku Kas v2 — logika aplikasi. Semua data tersimpan di localStorage
+// perangkat ini, per bulan (September–November 2026). Tidak ada permintaan
+// jaringan: situs jalan penuh dari file-nya sendiri.
 
-import { CATEGORIES, SEED_BUDGETS, SEED_TRANSACTIONS } from './data.js';
+import {
+  CATEGORIES, DAYS_IN_MONTH, MONTH_LABELS, MONTH_ORDER,
+  SEED_BUDGETS, SEED_MONTHS,
+} from './data.js';
 
-const STORE_KEY = 'bukukas:v1';
-const MONTH_LABEL = 'November 2026';
-const DAYS_IN_MONTH = 30;
+const STORE_KEY = 'bukukas:v2';
+const STORE_KEY_V1 = 'bukukas:v1';
+const DEFAULT_MONTH = '2026-11';
 
 const idr = new Intl.NumberFormat('id-ID', {
   style: 'currency', currency: 'IDR', maximumFractionDigits: 0,
@@ -16,16 +20,52 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 // ---------- state ----------
+function freshSeed() {
+  const months = {};
+  for (const key of MONTH_ORDER) {
+    months[key] = {
+      transactions: structuredClone(SEED_MONTHS[key].transactions),
+      budgets: { ...SEED_MONTHS[key].budgets },
+    };
+  }
+  return { currentMonth: DEFAULT_MONTH, months };
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed.transactions) || typeof parsed.budgets !== 'object') return null;
-    return parsed;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed.currentMonth === 'string' && typeof parsed.months === 'object') {
+        // Lengkapi bulan yang hilang (mis. state lama yang belum punya satu bulan).
+        for (const key of MONTH_ORDER) {
+          if (!parsed.months[key]) {
+            parsed.months[key] = {
+              transactions: structuredClone(SEED_MONTHS[key].transactions),
+              budgets: { ...SEED_MONTHS[key].budgets },
+            };
+          }
+        }
+        return parsed;
+      }
+    }
+    // Migrasi dari v1: data November v1 menjadi bulan November di v2.
+    const oldRaw = localStorage.getItem(STORE_KEY_V1);
+    if (oldRaw) {
+      const old = JSON.parse(oldRaw);
+      if (Array.isArray(old.transactions) && typeof old.budgets === 'object') {
+        const seeded = freshSeed();
+        seeded.months['2026-11'] = {
+          transactions: old.transactions,
+          budgets: old.budgets,
+        };
+        return seeded;
+      }
+    }
   } catch {
-    return null;
+    // rusak atau tidak bisa dibaca — mulai dari data contoh
   }
+  return null;
 }
 
 function saveState() {
@@ -37,18 +77,72 @@ function saveState() {
 }
 
 const seeded = loadState();
-const state = seeded ?? {
-  transactions: structuredClone(SEED_TRANSACTIONS),
-  budgets: { ...SEED_BUDGETS },
-};
+const state = seeded ?? freshSeed();
 if (!seeded) saveState();
 
+// ---------- bulan aktif ----------
+function cur() {
+  return state.months[state.currentMonth];
+}
+
+function monthLabel(key = state.currentMonth) {
+  return MONTH_LABELS[key] ?? key;
+}
+
+function prevMonthKey(key = state.currentMonth) {
+  const i = MONTH_ORDER.indexOf(key);
+  return i > 0 ? MONTH_ORDER[i - 1] : null;
+}
+
+function setMonth(key) {
+  if (!MONTH_ORDER.includes(key) || key === state.currentMonth) return;
+  state.currentMonth = key;
+  saveState();
+  filters.type = 'all';
+  filters.category = 'all';
+  filters.search = '';
+  const search = $('#filter-search');
+  if (search) search.value = '';
+  renderAll();
+  route();
+  updateMonthUI();
+}
+
+function updateMonthUI() {
+  const i = MONTH_ORDER.indexOf(state.currentMonth);
+  $('#month-name').textContent = monthLabel();
+  $('#rail-month-name').textContent = monthLabel();
+  $('#month-prev').disabled = i <= 0;
+  $('#month-next').disabled = i >= MONTH_ORDER.length - 1;
+  const dateInput = $('#tx-date');
+  const lastDay = DAYS_IN_MONTH[state.currentMonth];
+  dateInput.min = `${state.currentMonth}-01`;
+  dateInput.max = `${state.currentMonth}-${String(lastDay).padStart(2, '0')}`;
+}
+
+$('#month-prev').addEventListener('click', () => {
+  const prev = prevMonthKey();
+  if (prev) setMonth(prev);
+});
+$('#month-next').addEventListener('click', () => {
+  const i = MONTH_ORDER.indexOf(state.currentMonth);
+  const next = MONTH_ORDER[i + 1];
+  if (next) setMonth(next);
+});
+
 // ---------- derived values (computed during render, never stored) ----------
-const byType = (type) => state.transactions.filter((t) => t.type === type);
-const totalIncome = () => byType('income').reduce((s, t) => s + t.amount, 0);
-const totalExpense = () => byType('expense').reduce((s, t) => s + t.amount, 0);
+function monthTotals(key) {
+  const m = state.months[key];
+  const income = m.transactions.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+  const expense = m.transactions.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+  return { income, expense, balance: income - expense };
+}
+
+const byType = (type) => cur().transactions.filter((t) => t.type === type);
+const totalIncome = () => monthTotals(state.currentMonth).income;
+const totalExpense = () => monthTotals(state.currentMonth).expense;
 const spentByCategory = (cat) =>
-  state.transactions
+  cur().transactions
     .filter((t) => t.type === 'expense' && t.category === cat)
     .reduce((s, t) => s + t.amount, 0);
 
@@ -82,15 +176,19 @@ function toast(message) {
 }
 
 // ---------- router ----------
-const ROUTES = {
-  '': { view: 'home', title: 'Ringkasan November', sub: 'Uang masuk, uang keluar, dan sisa untuk bulan ini.' },
-  transaksi: { view: 'transaksi', title: 'Transaksi', sub: 'Semua pemasukan dan pengeluaran November 2026.' },
-  anggaran: { view: 'anggaran', title: 'Anggaran', sub: 'Batas belanja tiap kategori untuk bulan ini.' },
-  laporan: { view: 'laporan', title: 'Laporan', sub: 'Ke mana uang pergi bulan ini.' },
-};
+function routeTitles() {
+  const label = monthLabel();
+  return {
+    '': { view: 'home', title: `Ringkasan ${label}`, sub: 'Uang masuk, uang keluar, dan sisa untuk bulan ini.' },
+    transaksi: { view: 'transaksi', title: 'Transaksi', sub: `Semua pemasukan dan pengeluaran ${label}.` },
+    anggaran: { view: 'anggaran', title: 'Anggaran', sub: `Batas belanja tiap kategori untuk ${label}.` },
+    laporan: { view: 'laporan', title: 'Laporan', sub: `Ke mana uang pergi bulan ${label}.` },
+  };
+}
 
 function route() {
   const hash = location.hash.replace(/^#\/?/, '').split('?')[0];
+  const ROUTES = routeTitles();
   const r = ROUTES[hash] ?? ROUTES[''];
   $$('.view').forEach((v) => v.classList.toggle('is-active', v.id === `view-${r.view}`));
   $$('.nav-link').forEach((a) => a.classList.toggle('is-active', a.dataset.nav === r.view));
@@ -143,7 +241,7 @@ function renderHome() {
   const income = totalIncome();
   const expense = totalExpense();
   const balance = income - expense;
-  const txCount = state.transactions.length;
+  const txCount = cur().transactions.length;
 
   $('#sum-income').textContent = idr.format(income);
   $('#sum-income-note').textContent = `${byType('income').length} pemasukan bulan ini`;
@@ -165,8 +263,8 @@ function renderHome() {
       <span class="legend-amount">${idr.format(p.spent)}</span>
     </li>`).join('');
 
-  const over = Object.keys(state.budgets).filter((k) => spentByCategory(k) > state.budgets[k]).length;
-  const budgetRows = Object.entries(state.budgets)
+  const over = Object.keys(cur().budgets).filter((k) => spentByCategory(k) > cur().budgets[k]).length;
+  const budgetRows = Object.entries(cur().budgets)
     .map(([key, limit]) => ({ key, label: CATEGORIES[key].label, spent: spentByCategory(key), limit }))
     .sort((a, b) => b.spent / b.limit - a.spent / a.limit)
     .slice(0, 5);
@@ -187,7 +285,7 @@ function renderHome() {
     ? `<li><span class="budget-row"><span class="budget-amount over">${over} kategori melewati anggaran.</span><a class="link" href="#/anggaran">Periksa</a></span></li>`
     : '');
 
-  const recent = [...state.transactions]
+  const recent = [...cur().transactions]
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
     .slice(0, 5);
   $('#recent-list').innerHTML = recent.map(txRowHTML).join('');
@@ -198,7 +296,7 @@ const filters = { type: 'all', category: 'all', search: '' };
 
 function renderTxList() {
   const q = filters.search.trim().toLowerCase();
-  const list = [...state.transactions]
+  const list = [...cur().transactions]
     .filter((t) => (filters.type === 'all' || t.type === filters.type))
     .filter((t) => (filters.category === 'all' || t.category === filters.category))
     .filter((t) => !q || t.description.toLowerCase().includes(q) || (CATEGORIES[t.category]?.label ?? '').toLowerCase().includes(q))
@@ -206,7 +304,7 @@ function renderTxList() {
   $('#tx-list').innerHTML = list.map(txRowHTML).join('');
   $('#tx-empty').hidden = list.length > 0;
   $('#tx-count').textContent =
-    `${list.length} dari ${state.transactions.length} transaksi` +
+    `${list.length} dari ${cur().transactions.length} transaksi` +
     (filters.type !== 'all' || filters.category !== 'all' || q ? ' (tersaring)' : '');
 }
 
@@ -245,11 +343,12 @@ $('#filter-search').addEventListener('input', (e) => {
 
 // ---------- anggaran ----------
 function renderBudgets() {
-  const totalBudget = Object.values(state.budgets).reduce((s, v) => s + v, 0);
-  const totalSpent = Object.keys(state.budgets).reduce((s, k) => s + spentByCategory(k), 0);
+  const budgets = cur().budgets;
+  const totalBudget = Object.values(budgets).reduce((s, v) => s + v, 0);
+  const totalSpent = Object.keys(budgets).reduce((s, k) => s + spentByCategory(k), 0);
   $('#budget-total').textContent =
     `Total anggaran ${idr.format(totalBudget)} — terpakai ${idr.format(totalSpent)} (${Math.round((totalSpent / totalBudget) * 100)}%).`;
-  $('#budget-grid').innerHTML = Object.entries(state.budgets).map(([key, limit]) => {
+  $('#budget-grid').innerHTML = Object.entries(budgets).map(([key, limit]) => {
     const spent = spentByCategory(key);
     const pct = Math.min(Math.round((spent / limit) * 100), 100);
     const over = spent > limit;
@@ -290,22 +389,31 @@ $('#budget-grid').addEventListener('click', (e) => {
     input.focus();
     return;
   }
-  state.budgets[key] = Math.round(value);
+  cur().budgets[key] = Math.round(value);
   saveState();
   renderBudgets();
   renderHome();
-  toast(`Anggaran ${CATEGORIES[key].label} diubah jadi ${idr.format(state.budgets[key])}.`);
+  toast(`Anggaran ${CATEGORIES[key].label} diubah jadi ${idr.format(cur().budgets[key])}.`);
 });
 
 // ---------- laporan ----------
+function deltaText(now, prev) {
+  const diff = now - prev;
+  const pct = prev > 0 ? (Math.abs(diff) / prev) * 100 : 0;
+  const pctText = pct.toLocaleString('id-ID', { maximumFractionDigits: 1 });
+  if (diff === 0) return 'sama seperti bulan lalu';
+  return `${diff > 0 ? 'naik' : 'turun'} ${idr.format(Math.abs(diff))} (${pctText}%)`;
+}
+
 function renderReport() {
   const income = totalIncome();
   const expense = totalExpense();
   const balance = income - expense;
+  const days = DAYS_IN_MONTH[state.currentMonth];
   $('#report-save-rate').textContent = income > 0
     ? `${((balance / income) * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`
     : '—';
-  $('#report-daily').textContent = idr.format(Math.round(expense / DAYS_IN_MONTH));
+  $('#report-daily').textContent = idr.format(Math.round(expense / days));
   const parts = expenseByCategory();
   const top = parts[0];
   $('#report-top-cat').textContent = top ? top.label : '—';
@@ -328,6 +436,34 @@ function renderReport() {
 
   const incomes = byType('income').slice().sort((a, b) => b.date.localeCompare(a.date));
   $('#report-income').innerHTML = incomes.map(txRowHTML).join('');
+
+  // Perbandingan dengan bulan sebelumnya (fitur v2).
+  const prevKey = prevMonthKey();
+  const compare = $('#report-compare');
+  if (!prevKey) {
+    compare.innerHTML = `
+      <p class="compare-note">Ini bulan pertama yang tercatat — belum ada bulan sebelumnya untuk dibandingkan. Pindah ke Oktober atau November untuk melihat perbandingan antar-bulan.</p>`;
+    return;
+  }
+  const prev = monthTotals(prevKey);
+  const prevLabel = monthLabel(prevKey);
+  // Arah yang bagus tergantung barisnya: pemasukan dan sisa naik itu baik,
+  // pengeluaran naik itu buruk.
+  const row = (label, now, before, higherIsGood) => {
+    const cls = now === before ? '' : (now > before) === higherIsGood ? 'good' : 'bad';
+    return `
+      <li>
+        <span class="compare-label">${label}</span>
+        <span class="compare-now">${idr.format(now)}</span>
+        <span class="compare-delta ${cls}">${deltaText(now, before)} dari ${prevLabel} (${idr.format(before)})</span>
+      </li>`;
+  };
+  compare.innerHTML = `
+    <ul class="compare-list">
+      ${row('Pemasukan', income, prev.income, true)}
+      ${row('Pengeluaran', expense, prev.expense, false)}
+      ${row('Sisa', balance, prev.balance, true)}
+    </ul>`;
 }
 
 // ---------- tambah / ubah / hapus ----------
@@ -345,7 +481,10 @@ function openTxDialog(tx = null) {
   $('#tx-category').value = tx?.category ?? (tx?.type === 'income' ? 'gaji' : 'belanja');
   $('#tx-amount').value = tx?.amount ?? '';
   $('#tx-desc').value = tx?.description ?? '';
-  $('#tx-date').value = tx?.date ?? '2026-11-28';
+  const dateInput = $('#tx-date');
+  dateInput.min = `${state.currentMonth}-01`;
+  dateInput.max = `${state.currentMonth}-${String(DAYS_IN_MONTH[state.currentMonth]).padStart(2, '0')}`;
+  dateInput.value = tx?.date ?? `${state.currentMonth}-28`;
   $('#tx-error').hidden = true;
   txDialog.showModal();
   $('#tx-amount').focus();
@@ -385,13 +524,19 @@ txForm.addEventListener('submit', (e) => {
     $('#tx-date').focus();
     return;
   }
+  if (!date.startsWith(state.currentMonth)) {
+    error.textContent = `Tanggal harus dalam ${monthLabel()}.`;
+    error.hidden = false;
+    $('#tx-date').focus();
+    return;
+  }
 
   if (editingId) {
-    const tx = state.transactions.find((t) => t.id === editingId);
+    const tx = cur().transactions.find((t) => t.id === editingId);
     if (tx) Object.assign(tx, { type, amount: Math.round(amount), description, category, date });
     toast('Transaksi diubah.');
   } else {
-    state.transactions.push({
+    cur().transactions.push({
       id: `tx-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       type, amount: Math.round(amount), description, category, date,
     });
@@ -405,14 +550,14 @@ txForm.addEventListener('submit', (e) => {
 document.addEventListener('click', (e) => {
   const editBtn = e.target.closest('[data-edit]');
   if (editBtn) {
-    const tx = state.transactions.find((t) => t.id === editBtn.dataset.edit);
+    const tx = cur().transactions.find((t) => t.id === editBtn.dataset.edit);
     if (tx) openTxDialog(tx);
     return;
   }
   const delBtn = e.target.closest('[data-delete]');
   if (delBtn) {
     pendingDeleteId = delBtn.dataset.delete;
-    const tx = state.transactions.find((t) => t.id === pendingDeleteId);
+    const tx = cur().transactions.find((t) => t.id === pendingDeleteId);
     $('#confirm-text').textContent = tx
       ? `“${tx.description}” (${idr.format(tx.amount)}) akan dihapus. Transaksi yang dihapus tidak bisa dikembalikan.`
       : 'Transaksi yang dihapus tidak bisa dikembalikan.';
@@ -423,7 +568,7 @@ document.addEventListener('click', (e) => {
 $('#confirm-cancel').addEventListener('click', () => $('#confirm-dialog').close());
 $('#confirm-ok').addEventListener('click', () => {
   if (!pendingDeleteId) return;
-  state.transactions = state.transactions.filter((t) => t.id !== pendingDeleteId);
+  cur().transactions = cur().transactions.filter((t) => t.id !== pendingDeleteId);
   pendingDeleteId = null;
   saveState();
   renderAll();
@@ -431,8 +576,9 @@ $('#confirm-ok').addEventListener('click', () => {
 });
 
 $('#reset-seed').addEventListener('click', () => {
-  state.transactions = structuredClone(SEED_TRANSACTIONS);
-  state.budgets = { ...SEED_BUDGETS };
+  const seeded = freshSeed();
+  state.months = seeded.months;
+  state.currentMonth = DEFAULT_MONTH;
   saveState();
   filters.type = 'all';
   filters.category = 'all';
@@ -440,6 +586,8 @@ $('#reset-seed').addEventListener('click', () => {
   const search = $('#filter-search');
   if (search) search.value = '';
   renderAll();
+  route();
+  updateMonthUI();
   toast('Data contoh dikembalikan.');
 });
 
@@ -454,3 +602,4 @@ function renderAll() {
 fillCategoryOptions($('#filter-category'), 'all', true);
 renderAll();
 route();
+updateMonthUI();
