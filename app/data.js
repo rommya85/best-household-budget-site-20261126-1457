@@ -1,0 +1,66 @@
+// Data awal Buku Kas: satu rumah tangga di Jakarta, November 2026.
+// Semua angka dalam Rupiah. Data ini hanya contoh awal — pengguna bebas
+// mengubah, menambah, atau menghapus semuanya dari dalam situs.
+
+export const CATEGORIES = {
+  // Pengeluaran
+  belanja:    { label: 'Belanja Harian',  color: '#2e7d5b', type: 'expense' },
+  makan:      { label: 'Makan di Luar',   color: '#b97e14', type: 'expense' },
+  transport:  { label: 'Transportasi',    color: '#3e6b8e', type: 'expense' },
+  listrik:    { label: 'Listrik & Air',   color: '#7a5ea3', type: 'expense' },
+  internet:   { label: 'Internet & HP',   color: '#4a7a96', type: 'expense' },
+  sekolah:    { label: 'Sekolah Anak',    color: '#a63a2b', type: 'expense' },
+  kesehatan:  { label: 'Kesehatan',       color: '#5b8c5a', type: 'expense' },
+  hiburan:    { label: 'Hiburan',         color: '#d96c4f', type: 'expense' },
+  cicilan:    { label: 'Cicilan & Utang', color: '#6b7280', type: 'expense' },
+  lain:       { label: 'Lainnya',         color: '#9ca3af', type: 'expense' },
+  // Pemasukan
+  gaji:       { label: 'Gaji',            color: '#2e7d5b', type: 'income' },
+  freelance:  { label: 'Freelance',       color: '#3e6b8e', type: 'income' },
+  usaha:      { label: 'Usaha Sampingan', color: '#b97e14', type: 'income' },
+};
+
+export const SEED_BUDGETS = {
+  belanja: 3500000,
+  makan: 1200000,
+  transport: 1500000,
+  listrik: 900000,
+  internet: 650000,
+  sekolah: 2000000,
+  kesehatan: 500000,
+  hiburan: 800000,
+  cicilan: 3000000,
+  lain: 500000,
+};
+
+// id: 'seed-1' dst. — urutan tanggal menaik.
+export const SEED_TRANSACTIONS = [
+  { id: 'seed-1',  type: 'income',  amount: 15000000, category: 'gaji',      description: 'Gaji bulanan — PT Nusantara',        date: '2026-11-01' },
+  { id: 'seed-2',  type: 'expense', amount: 3000000,  category: 'cicilan',   description: 'Cicilan KPR',                         date: '2026-11-02' },
+  { id: 'seed-3',  type: 'expense', amount: 425000,   category: 'belanja',   description: 'Belanja mingguan di pasar',            date: '2026-11-03' },
+  { id: 'seed-4',  type: 'expense', amount: 285000,   category: 'transport', description: 'Bensin motor + tol',                  date: '2026-11-04' },
+  { id: 'seed-5',  type: 'expense', amount: 185000,   category: 'makan',     description: 'Makan siang keluarga di warteg',       date: '2026-11-05' },
+  { id: 'seed-6',  type: 'expense', amount: 640000,   category: 'internet',  description: 'Internet rumah + paket HP',           date: '2026-11-06' },
+  { id: 'seed-7',  type: 'expense', amount: 512000,   category: 'belanja',   description: 'Belanja bulanan di supermarket',       date: '2026-11-07' },
+  { id: 'seed-8',  type: 'expense', amount: 1500000,  category: 'sekolah',   description: 'SPP sekolah anak',                    date: '2026-11-08' },
+  { id: 'seed-9',  type: 'expense', amount: 240000,   category: 'makan',     description: 'Pesan antar makan malam',             date: '2026-11-09' },
+  { id: 'seed-10', type: 'expense', amount: 375000,   category: 'belanja',   description: 'Sayur, buah, dan lauk seminggu',      date: '2026-11-10' },
+  { id: 'seed-11', type: 'expense', amount: 320000,   category: 'kesehatan', description: 'Periksa ke dokter + obat',            date: '2026-11-11' },
+  { id: 'seed-12', type: 'expense', amount: 198000,   category: 'transport', description: 'Ojek online seminggu',               date: '2026-11-12' },
+  { id: 'seed-13', type: 'expense', amount: 865000,   category: 'listrik',   description: 'Tagihan listrik + air',               date: '2026-11-13' },
+  { id: 'seed-14', type: 'expense', amount: 445000,   category: 'belanja',   description: 'Belanja mingguan di pasar',            date: '2026-11-14' },
+  { id: 'seed-15', type: 'income',  amount: 2500000,  category: 'freelance', description: 'Proyek desain logo — klien Bandung', date: '2026-11-15' },
+  { id: 'seed-16', type: 'expense', amount: 460000,   category: 'hiburan',   description: 'Nonton bioskop + popcorn',            date: '2026-11-16' },
+  { id: 'seed-17', type: 'expense', amount: 275000,   category: 'makan',     description: 'Makan malam di restoran',             date: '2026-11-17' },
+  { id: 'seed-18', type: 'expense', amount: 398000,   category: 'belanja',   description: 'Beras 10 kg + minyak goreng',         date: '2026-11-18' },
+  { id: 'seed-19', type: 'expense', amount: 350000,   category: 'sekolah',   description: 'Buku dan alat tulis anak',            date: '2026-11-19' },
+  { id: 'seed-20', type: 'income',  amount: 850000,   category: 'usaha',     description: 'Jualan kue online',                   date: '2026-11-20' },
+  { id: 'seed-21', type: 'expense', amount: 460000,   category: 'hiburan',   description: 'Langganan streaming + game',          date: '2026-11-21' },
+  { id: 'seed-22', type: 'expense', amount: 210000,   category: 'lain',      description: 'Iuran RT + kebersihan',               date: '2026-11-22' },
+  { id: 'seed-23', type: 'expense', amount: 310000,   category: 'transport', description: 'Servis motor',                        date: '2026-11-23' },
+  { id: 'seed-24', type: 'expense', amount: 425000,   category: 'belanja',   description: 'Belanja mingguan di pasar',            date: '2026-11-24' },
+  { id: 'seed-25', type: 'expense', amount: 350000,   category: 'makan',     description: 'Makan siang bersama teman kantor',    date: '2026-11-25' },
+  { id: 'seed-26', type: 'expense', amount: 327000,   category: 'transport', description: 'Bensin motor + parkir',               date: '2026-11-26' },
+  { id: 'seed-27', type: 'expense', amount: 600000,   category: 'belanja',   description: 'Stok sembako akhir bulan',            date: '2026-11-27' },
+  { id: 'seed-28', type: 'expense', amount: 300000,   category: 'makan',     description: 'Traktir keluarga akhir pekan',        date: '2026-11-28' },
+];

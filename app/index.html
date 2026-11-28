@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#20503c">
+<meta name="description" content="Buku Kas — anggaran rumah tangga: catat pemasukan dan pengeluaran, pantau anggaran tiap kategori, dan lihat sisa uang bulan ini. Semua data tersimpan di perangkat Anda.">
+<title>Buku Kas — Anggaran Rumah Tangga November 2026</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip-link" href="#view">Lewati ke isi utama</a>
+<div class="shell">
+  <aside class="rail" aria-label="Navigasi utama">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">Rp</span>
+      <span class="brand-text">
+        <strong>Buku Kas</strong>
+        <small>Anggaran Rumah Tangga</small>
+      </span>
+    </div>
+    <nav class="nav" aria-label="Bagian situs">
+      <a href="#/" data-nav="home" class="nav-link is-active">Ringkasan</a>
+      <a href="#/transaksi" data-nav="transaksi" class="nav-link">Transaksi</a>
+      <a href="#/anggaran" data-nav="anggaran" class="nav-link">Anggaran</a>
+      <a href="#/laporan" data-nav="laporan" class="nav-link">Laporan</a>
+    </nav>
+    <div class="rail-foot">
+      <p class="rail-month">Bulan berjalan</p>
+      <p class="rail-month-name">November 2026</p>
+      <p class="rail-note">Data tersimpan di perangkat ini saja. Tidak ada akun, tidak ada jaringan.</p>
+      <button class="btn btn-ghost" id="reset-seed" type="button">Kembalikan data contoh</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-titles">
+        <h1 id="page-title">Ringkasan November</h1>
+        <p id="page-sub">Uang masuk, uang keluar, dan sisa untuk bulan ini.</p>
+      </div>
+      <button class="btn btn-primary" id="add-tx-top" type="button">+ Tambah transaksi</button>
+    </header>
+
+    <main id="view">
+      <!-- ============ RINGKASAN ============ -->
+      <section class="view is-active" id="view-home" aria-labelledby="page-title">
+        <div class="cards">
+          <article class="stat">
+            <p class="stat-label">Pemasukan</p>
+            <p class="stat-value stat-in" id="sum-income">Rp0</p>
+            <p class="stat-note" id="sum-income-note">—</p>
+          </article>
+          <article class="stat">
+            <p class="stat-label">Pengeluaran</p>
+            <p class="stat-value stat-out" id="sum-expense">Rp0</p>
+            <p class="stat-note" id="sum-expense-note">—</p>
+          </article>
+          <article class="stat stat-remaining">
+            <p class="stat-label">Sisa bulan ini</p>
+            <p class="stat-value" id="sum-balance">Rp0</p>
+            <p class="stat-note" id="sum-balance-note">—</p>
+          </article>
+        </div>
+
+        <div class="grid-2">
+          <article class="panel">
+            <div class="panel-head">
+              <h2>Pengeluaran per kategori</h2>
+              <a class="link" href="#/laporan">Lihat laporan</a>
+            </div>
+            <div class="donut-wrap">
+              <svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Diagram lingkaran pengeluaran per kategori"></svg>
+              <div class="donut-center">
+                <span class="donut-center-label">Total keluar</span>
+                <span class="donut-center-value" id="donut-total">Rp0</span>
+              </div>
+            </div>
+            <ul class="legend" id="donut-legend"></ul>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <h2>Anggaran bulan ini</h2>
+              <a class="link" href="#/anggaran">Atur anggaran</a>
+            </div>
+            <ul class="budget-mini" id="budget-mini"></ul>
+          </article>
+        </div>
+
+        <article class="panel">
+          <div class="panel-head">
+            <h2>Transaksi terbaru</h2>
+            <a class="link" href="#/transaksi">Semua transaksi</a>
+          </div>
+          <ul class="tx-list" id="recent-list"></ul>
+        </article>
+      </section>
+
+      <!-- ============ TRANSAKSI ============ -->
+      <section class="view" id="view-transaksi" aria-label="Daftar transaksi">
+        <div class="toolbar" role="group" aria-label="Saring transaksi">
+          <div class="chips" id="type-chips">
+            <button type="button" class="chip is-active" data-type="all">Semua</button>
+            <button type="button" class="chip" data-type="income">Pemasukan</button>
+            <button type="button" class="chip" data-type="expense">Pengeluaran</button>
+          </div>
+          <label class="field field-inline">
+            <span class="sr-only">Kategori</span>
+            <select id="filter-category" name="category">
+              <option value="all">Semua kategori</option>
+            </select>
+          </label>
+          <label class="field field-inline field-search">
+            <span class="sr-only">Cari transaksi</span>
+            <input type="search" id="filter-search" name="search" placeholder="Cari transaksi…" autocomplete="off">
+          </label>
+        </div>
+        <p class="list-meta" id="tx-count" aria-live="polite"></p>
+        <ul class="tx-list tx-list-full" id="tx-list"></ul>
+        <div class="empty" id="tx-empty" hidden>
+          <p><strong>Tidak ada transaksi yang cocok.</strong></p>
+          <p>Ubah saringan di atas, atau tambahkan transaksi pertama bulan ini.</p>
+        </div>
+      </section>
+
+      <!-- ============ ANGGARAN ============ -->
+      <section class="view" id="view-anggaran" aria-label="Anggaran per kategori">
+        <p class="lede">Tetapkan batas belanja tiap kategori untuk November. Batang terisi sesuai pengeluaran sejauh ini — melewati batas ditandai merah.</p>
+        <p class="budget-total" id="budget-total"></p>
+        <div class="budget-grid" id="budget-grid"></div>
+      </section>
+
+      <!-- ============ LAPORAN ============ -->
+      <section class="view" id="view-laporan" aria-label="Laporan bulanan">
+        <div class="cards">
+          <article class="stat">
+            <p class="stat-label">Tingkat menabung</p>
+            <p class="stat-value" id="report-save-rate">—</p>
+            <p class="stat-note">dari total pemasukan bulan ini</p>
+          </article>
+          <article class="stat">
+            <p class="stat-label">Rata-rata belanja harian</p>
+            <p class="stat-value" id="report-daily">—</p>
+            <p class="stat-note">pengeluaran dibagi 30 hari</p>
+          </article>
+          <article class="stat">
+            <p class="stat-label">Kategori terbesar</p>
+            <p class="stat-value stat-plain" id="report-top-cat">—</p>
+            <p class="stat-note" id="report-top-cat-note">—</p>
+          </article>
+        </div>
+        <article class="panel">
+          <div class="panel-head">
+            <h2>Belanja per kategori</h2>
+          </div>
+          <div class="bars" id="report-bars"></div>
+        </article>
+        <div class="grid-2">
+          <article class="panel">
+            <div class="panel-head">
+              <h2>5 pengeluaran terbesar</h2>
+            </div>
+            <ol class="top-list" id="report-top5"></ol>
+          </article>
+          <article class="panel">
+            <div class="panel-head">
+              <h2>Pemasukan bulan ini</h2>
+            </div>
+            <ul class="tx-list" id="report-income"></ul>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>Buku Kas — dibuat untuk satu rumah tangga, satu bulan, tanpa server. Data Anda tidak pernah keluar dari perangkat ini.</p>
+    </footer>
+  </div>
+</div>
+
+<dialog id="tx-dialog" aria-labelledby="tx-dialog-title">
+  <form id="tx-form" method="dialog">
+    <h2 id="tx-dialog-title">Tambah transaksi</h2>
+    <input type="hidden" id="tx-id" name="id" value="">
+    <div class="form-grid">
+      <label class="field">
+        <span>Jenis</span>
+        <select id="tx-type" name="type" required>
+          <option value="expense">Pengeluaran</option>
+          <option value="income">Pemasukan</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Jumlah (Rp)</span>
+        <input type="number" id="tx-amount" name="amount" min="1" step="1" inputmode="numeric" placeholder="mis. 150000" required>
+      </label>
+      <label class="field">
+        <span>Deskripsi</span>
+        <input type="text" id="tx-desc" name="description" maxlength="80" placeholder="mis. Belanja sayur di pasar" autocomplete="off" required>
+      </label>
+      <label class="field">
+        <span>Kategori</span>
+        <select id="tx-category" name="category" required></select>
+      </label>
+      <label class="field">
+        <span>Tanggal</span>
+        <input type="date" id="tx-date" name="date" min="2026-11-01" max="2026-11-30" value="2026-11-28" required>
+      </label>
+    </div>
+    <p class="form-error" id="tx-error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-ghost" id="tx-cancel">Batal</button>
+      <button type="submit" class="btn btn-primary" id="tx-save">Simpan transaksi</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <form method="dialog">
+    <h2 id="confirm-title">Hapus transaksi ini?</h2>
+    <p id="confirm-text">Transaksi yang dihapus tidak bisa dikembalikan.</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-ghost" id="confirm-cancel">Batal</button>
+      <button type="submit" class="btn btn-danger" id="confirm-ok" value="ok">Hapus</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<noscript>
+  <p style="padding:2rem;text-align:center">Buku Kas butuh JavaScript untuk mencatat dan menghitung anggaran. Aktifkan JavaScript, lalu muat ulang halaman ini.</p>
+</noscript>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
