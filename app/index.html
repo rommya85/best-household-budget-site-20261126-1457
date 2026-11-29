@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#20503c">
-<meta name="description" content="Buku Kas — anggaran rumah tangga: catat pemasukan dan pengeluaran per bulan, bandingkan dengan bulan lalu, pantau anggaran tiap kategori, dan lihat sisa uang bulan ini. Semua data tersimpan di perangkat Anda.">
+<meta name="description" content="Buku Kas — anggaran rumah tangga: catat pemasukan dan pengeluaran per bulan, bandingkan dengan bulan lalu, pantau anggaran tiap kategori, sisihkan uang untuk tujuan keluarga, dan lihat sisa uang bulan ini. Semua data tersimpan di perangkat Anda.">
 <title>Buku Kas — Anggaran Rumah Tangga</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -24,6 +24,7 @@
       <a href="#/transaksi" data-nav="transaksi" class="nav-link">Transaksi</a>
       <a href="#/anggaran" data-nav="anggaran" class="nav-link">Anggaran</a>
       <a href="#/laporan" data-nav="laporan" class="nav-link">Laporan</a>
+      <a href="#/tujuan" data-nav="tujuan" class="nav-link">Tujuan</a>
     </nav>
     <div class="rail-foot">
       <p class="rail-month">Bulan berjalan</p>
@@ -92,6 +93,15 @@
             <ul class="budget-mini" id="budget-mini"></ul>
           </article>
         </div>
+
+        <article class="panel">
+          <div class="panel-head">
+            <h2>Tujuan menabung</h2>
+            <a class="link" href="#/tujuan">Semua tujuan</a>
+          </div>
+          <p class="goals-total" id="goals-home-total">—</p>
+          <div class="goal-home" id="goals-home"></div>
+        </article>
 
         <article class="panel">
           <div class="panel-head">
@@ -182,6 +192,36 @@
           </article>
         </div>
       </section>
+
+      <!-- ============ TUJUAN ============ -->
+      <section class="view" id="view-tujuan" aria-label="Tujuan menabung">
+        <p class="lede">Uang yang disisihkan untuk hal yang dituju — dana darurat, sekolah anak, liburan, kendaraan. Terkumpul adalah total tabungan keluarga sejauh ini, terpisah dari sisa bulanan. "Sisihkan per bulan" dihitung dari sisa target dibagi bulan sampai tanggal target.</p>
+        <div class="cards">
+          <article class="stat">
+            <p class="stat-label">Total terkumpul</p>
+            <p class="stat-value" id="goals-total-saved">Rp0</p>
+            <p class="stat-note" id="goals-total-note">—</p>
+          </article>
+          <article class="stat">
+            <p class="stat-label">Total target</p>
+            <p class="stat-value" id="goals-total-target">Rp0</p>
+            <p class="stat-note" id="goals-count-note">—</p>
+          </article>
+          <article class="stat stat-remaining">
+            <p class="stat-label">Tercapai</p>
+            <p class="stat-value" id="goals-total-pct">—</p>
+            <p class="stat-note" id="goals-nearest-note">—</p>
+          </article>
+        </div>
+        <div class="goals-grid" id="goals-grid"></div>
+        <div class="goals-add">
+          <button class="btn btn-primary" id="add-goal-btn" type="button">+ Tambah tujuan</button>
+        </div>
+        <p class="empty" id="goals-empty" hidden>
+          <strong>Belum ada tujuan.</strong>
+          <span>Tambahkan tujuan pertama di atas.</span>
+        </p>
+      </section>
     </main>
 
     <footer class="foot">
@@ -234,6 +274,35 @@
     <div class="dialog-actions">
       <button type="button" class="btn btn-ghost" id="confirm-cancel">Batal</button>
       <button type="submit" class="btn btn-danger" id="confirm-ok" value="ok">Hapus</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="goal-dialog" aria-labelledby="goal-dialog-title">
+  <form id="goal-form" method="dialog">
+    <h2 id="goal-dialog-title">Tambah tujuan</h2>
+    <div class="form-grid">
+      <label class="field">
+        <span>Nama tujuan</span>
+        <input type="text" id="goal-name" name="name" maxlength="60" placeholder="mis. Dana Darurat" autocomplete="off" required>
+      </label>
+      <label class="field">
+        <span>Target (Rp)</span>
+        <input type="number" id="goal-target" name="target" min="1" step="1" inputmode="numeric" placeholder="mis. 12000000" required>
+      </label>
+      <label class="field">
+        <span>Sudah terkumpul (Rp)</span>
+        <input type="number" id="goal-saved" name="saved" min="0" step="1" inputmode="numeric" value="0" required>
+      </label>
+      <label class="field">
+        <span>Tanggal target</span>
+        <input type="date" id="goal-due" name="due" min="2026-12-01" max="2030-12-31" value="2027-06-30" required>
+      </label>
+    </div>
+    <p class="form-error" id="goal-error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-ghost" id="goal-cancel">Batal</button>
+      <button type="submit" class="btn btn-primary" id="goal-save">Simpan tujuan</button>
     </div>
   </form>
 </dialog>

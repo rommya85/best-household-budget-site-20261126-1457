@@ -1,13 +1,15 @@
-// Buku Kas v2 — logika aplikasi. Semua data tersimpan di localStorage
-// perangkat ini, per bulan (September–November 2026). Tidak ada permintaan
-// jaringan: situs jalan penuh dari file-nya sendiri.
+// Buku Kas v3 — logika aplikasi. Semua data tersimpan di localStorage
+// perangkat ini, per bulan (September–November 2026) plus tujuan menabung
+// keluarga. Tidak ada permintaan jaringan: situs jalan penuh dari file-nya
+// sendiri.
 
 import {
   CATEGORIES, DAYS_IN_MONTH, MONTH_LABELS, MONTH_ORDER,
-  SEED_BUDGETS, SEED_MONTHS,
+  SEED_BUDGETS, SEED_GOALS, SEED_MONTHS,
 } from './data.js';
 
-const STORE_KEY = 'bukukas:v2';
+const STORE_KEY = 'bukukas:v3';
+const STORE_KEY_V2 = 'bukukas:v2';
 const STORE_KEY_V1 = 'bukukas:v1';
 const DEFAULT_MONTH = '2026-11';
 
@@ -28,7 +30,11 @@ function freshSeed() {
       budgets: { ...SEED_MONTHS[key].budgets },
     };
   }
-  return { currentMonth: DEFAULT_MONTH, months };
+  return {
+    currentMonth: DEFAULT_MONTH,
+    months,
+    goals: structuredClone(SEED_GOALS),
+  };
 }
 
 function loadState() {
@@ -46,10 +52,30 @@ function loadState() {
             };
           }
         }
+        if (!Array.isArray(parsed.goals)) parsed.goals = structuredClone(SEED_GOALS);
         return parsed;
       }
     }
-    // Migrasi dari v1: data November v1 menjadi bulan November di v2.
+    // Migrasi dari v2: bulan-bulan v2 dibawa utuh, tujuan disemai baru.
+    const v2Raw = localStorage.getItem(STORE_KEY_V2);
+    if (v2Raw) {
+      const old = JSON.parse(v2Raw);
+      if (typeof old.currentMonth === 'string' && typeof old.months === 'object') {
+        const seeded = freshSeed();
+        seeded.currentMonth = MONTH_ORDER.includes(old.currentMonth) ? old.currentMonth : DEFAULT_MONTH;
+        seeded.months = old.months;
+        for (const key of MONTH_ORDER) {
+          if (!seeded.months[key]) {
+            seeded.months[key] = {
+              transactions: structuredClone(SEED_MONTHS[key].transactions),
+              budgets: { ...SEED_MONTHS[key].budgets },
+            };
+          }
+        }
+        return seeded;
+      }
+    }
+    // Migrasi dari v1: data November v1 menjadi bulan November di v3.
     const oldRaw = localStorage.getItem(STORE_KEY_V1);
     if (oldRaw) {
       const old = JSON.parse(oldRaw);
@@ -156,6 +182,115 @@ function expenseByCategory() {
   return out.sort((a, b) => b.spent - a.spent);
 }
 
+// ---------- tujuan menabung (fitur v3) ----------
+// "Sekarang" situs ini adalah bulan aktif (November 2026), bukan tanggal
+// nyata perangkat — semua hitung mundur memakai bulan aktif.
+const dueFmt = new Intl.DateTimeFormat('id-ID', { month: 'short', year: 'numeric' });
+
+function monthsLeft(goal) {
+  const [y, m] = goal.due.split('-').map(Number);
+  const [cy, cm] = state.currentMonth.split('-').map(Number);
+  return (y - cy) * 12 + (m - cm);
+}
+
+function goalPct(goal) {
+  if (goal.target <= 0) return 0;
+  return Math.min(Math.round((goal.saved / goal.target) * 100), 100);
+}
+
+function goalStatus(goal) {
+  if (goal.saved >= goal.target) return { label: 'Tercapai', cls: 'done' };
+  if (goalPct(goal) >= 80) return { label: 'Hampir tercapai', cls: 'near' };
+  return { label: 'Berjalan', cls: 'going' };
+}
+
+// Sisihkan per bulan: sisa target dibagi bulan tersisa, dibulatkan ke atas
+// per Rp1.000. Kalau tanggal target sudah lewat, seluruh sisa sekaligus.
+function goalPerMonth(goal) {
+  const rest = goal.target - goal.saved;
+  if (rest <= 0) return 0;
+  const months = monthsLeft(goal);
+  if (months < 1) return rest;
+  return Math.ceil(rest / months / 1000) * 1000;
+}
+
+function goalsTotals() {
+  const target = state.goals.reduce((s, g) => s + g.target, 0);
+  const saved = state.goals.reduce((s, g) => s + g.saved, 0);
+  const pct = target > 0 ? Math.round((saved / target) * 100) : 0;
+  return { target, saved, pct };
+}
+
+function goalCardHTML(goal) {
+  const pct = goalPct(goal);
+  const status = goalStatus(goal);
+  const perMonth = goalPerMonth(goal);
+  const dueLabel = dueFmt.format(new Date(`${goal.due}T00:00:00`));
+  const monthlyLine = goal.saved >= goal.target
+    ? 'Target tercapai — tidak perlu disisihkan lagi.'
+    : `Sisihkan ${idr.format(perMonth)}/bulan agar tercapai ${dueLabel}.`;
+  return `
+    <article class="goal-card" data-goal="${goal.id}">
+      <div class="goal-head">
+        <h3>${escapeHtml(goal.name)}</h3>
+        <span class="goal-chip ${status.cls}">${status.label}</span>
+      </div>
+      <p class="goal-due">Target ${dueLabel}</p>
+      <span class="bar" role="img" aria-label="${escapeHtml(goal.name)} terkumpul ${pct} persen dari target">
+        <span class="bar-fill ${pct >= 100 ? 'done' : ''}" style="width:${pct}%"></span>
+      </span>
+      <p class="goal-numbers">
+        <span>Terkumpul <strong>${idr.format(goal.saved)}</strong></span>
+        <span>dari ${idr.format(goal.target)} (${pct}%)</span>
+      </p>
+      <p class="goal-monthly">${monthlyLine}</p>
+      <div class="goal-actions">
+        <label class="goal-deposit">
+          <span class="sr-only">Setor ke ${escapeHtml(goal.name)} (Rp)</span>
+          <input type="number" data-goal-input="${goal.id}" min="1" step="1000" inputmode="numeric" placeholder="Setor Rp…" aria-label="Jumlah setor ke ${escapeHtml(goal.name)} dalam Rupiah">
+        </label>
+        <button type="button" class="btn btn-sm btn-primary" data-goal-add="${goal.id}">Setor</button>
+        <button type="button" class="btn-icon danger" data-goal-delete="${goal.id}" aria-label="Hapus tujuan ${escapeHtml(goal.name)}">Hapus</button>
+      </div>
+    </article>`;
+}
+
+function renderGoals() {
+  const totals = goalsTotals();
+  $('#goals-total-saved').textContent = idr.format(totals.saved);
+  $('#goals-total-note').textContent = `dari target total ${idr.format(totals.target)}`;
+  $('#goals-total-target').textContent = idr.format(totals.target);
+  $('#goals-count-note').textContent = `${state.goals.length} tujuan menabung`;
+  $('#goals-total-pct').textContent = `${totals.pct}%`;
+  const nearest = state.goals
+    .filter((g) => g.saved < g.target)
+    .sort((a, b) => goalPct(b) - goalPct(a))[0];
+  $('#goals-nearest-note').textContent = nearest
+    ? `Paling dekat: ${nearest.name} (${goalPct(nearest)}%)`
+    : 'Semua tujuan tercapai.';
+  $('#goals-grid').innerHTML = state.goals.map(goalCardHTML).join('');
+  $('#goals-empty').hidden = state.goals.length > 0;
+}
+
+function renderGoalsHome() {
+  const totals = goalsTotals();
+  $('#goals-home-total').textContent =
+    `Terkumpul ${idr.format(totals.saved)} dari ${idr.format(totals.target)} (${totals.pct}%)`;
+  const nearest = state.goals
+    .filter((g) => g.saved < g.target)
+    .sort((a, b) => goalPct(b) - goalPct(a))[0];
+  $('#goals-home').innerHTML = nearest ? `
+    <span class="budget-row">
+      <span class="budget-name">${escapeHtml(nearest.name)}</span>
+      <span class="budget-amount">${idr.format(nearest.saved)} / ${idr.format(nearest.target)} (${goalPct(nearest)}%)</span>
+    </span>
+    <span class="bar" role="img" aria-label="${escapeHtml(nearest.name)} terkumpul ${goalPct(nearest)} persen dari target">
+      <span class="bar-fill" style="width:${goalPct(nearest)}%"></span>
+    </span>
+    <span class="goal-home-note">Paling dekat tercapai — sisihkan ${idr.format(goalPerMonth(nearest))}/bulan.</span>`
+    : '<span class="goal-home-note">Semua tujuan tercapai.</span>';
+}
+
 function escapeHtml(text) {
   return String(text)
     .replaceAll('&', '&amp;')
@@ -183,6 +318,7 @@ function routeTitles() {
     transaksi: { view: 'transaksi', title: 'Transaksi', sub: `Semua pemasukan dan pengeluaran ${label}.` },
     anggaran: { view: 'anggaran', title: 'Anggaran', sub: `Batas belanja tiap kategori untuk ${label}.` },
     laporan: { view: 'laporan', title: 'Laporan', sub: `Ke mana uang pergi bulan ${label}.` },
+    tujuan: { view: 'tujuan', title: 'Tujuan Menabung', sub: 'Uang yang disisihkan untuk hal yang dituju keluarga.' },
   };
 }
 
@@ -197,6 +333,7 @@ function route() {
   if (r.view === 'laporan') renderReport();
   if (r.view === 'transaksi') renderTxList();
   if (r.view === 'anggaran') renderBudgets();
+  if (r.view === 'tujuan') renderGoals();
   if (r.view === 'home') renderHome();
   window.scrollTo({ top: 0 });
 }
@@ -289,6 +426,8 @@ function renderHome() {
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
     .slice(0, 5);
   $('#recent-list').innerHTML = recent.map(txRowHTML).join('');
+
+  renderGoalsHome();
 }
 
 // ---------- transaksi ----------
@@ -471,6 +610,8 @@ const txDialog = $('#tx-dialog');
 const txForm = $('#tx-form');
 let editingId = null;
 let pendingDeleteId = null;
+let pendingGoalId = null;
+let confirmMode = 'tx';
 
 function openTxDialog(tx = null) {
   editingId = tx?.id ?? null;
@@ -558,15 +699,115 @@ document.addEventListener('click', (e) => {
   if (delBtn) {
     pendingDeleteId = delBtn.dataset.delete;
     const tx = cur().transactions.find((t) => t.id === pendingDeleteId);
+    $('#confirm-title').textContent = 'Hapus transaksi ini?';
     $('#confirm-text').textContent = tx
       ? `“${tx.description}” (${idr.format(tx.amount)}) akan dihapus. Transaksi yang dihapus tidak bisa dikembalikan.`
       : 'Transaksi yang dihapus tidak bisa dikembalikan.';
     $('#confirm-dialog').showModal();
+    return;
   }
+  const goalDelBtn = e.target.closest('[data-goal-delete]');
+  if (goalDelBtn) {
+    pendingGoalId = goalDelBtn.dataset.goalDelete;
+    confirmMode = 'goal';
+    const goal = state.goals.find((g) => g.id === pendingGoalId);
+    $('#confirm-title').textContent = 'Hapus tujuan ini?';
+    $('#confirm-text').textContent = goal
+      ? `“${goal.name}” (terkumpul ${idr.format(goal.saved)} dari ${idr.format(goal.target)}) akan dihapus. Tujuan yang dihapus tidak bisa dikembalikan.`
+      : 'Tujuan yang dihapus tidak bisa dikembalikan.';
+    $('#confirm-dialog').showModal();
+  }
+});
+
+// ---------- tujuan: setor / tambah ----------
+$('#goals-grid').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-goal-add]');
+  if (!btn) return;
+  const goal = state.goals.find((g) => g.id === btn.dataset.goalAdd);
+  if (!goal) return;
+  const input = $(`[data-goal-input="${goal.id}"]`);
+  const amount = Number(input?.value);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    toast('Jumlah setor harus lebih dari Rp0.');
+    input?.focus();
+    return;
+  }
+  goal.saved += Math.round(amount);
+  saveState();
+  renderGoals();
+  renderHome();
+  toast(`${idr.format(Math.round(amount))} disetor ke ${goal.name}.`);
+});
+
+const goalDialog = $('#goal-dialog');
+const goalForm = $('#goal-form');
+$('#add-goal-btn').addEventListener('click', () => {
+  $('#goal-name').value = '';
+  $('#goal-target').value = '';
+  $('#goal-saved').value = '0';
+  $('#goal-due').value = '2027-06-30';
+  $('#goal-error').hidden = true;
+  goalDialog.showModal();
+  $('#goal-name').focus();
+});
+$('#goal-cancel').addEventListener('click', () => goalDialog.close());
+
+goalForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('#goal-name').value.trim();
+  const target = Number($('#goal-target').value);
+  const saved = Number($('#goal-saved').value);
+  const due = $('#goal-due').value;
+  const error = $('#goal-error');
+
+  if (!name) {
+    error.textContent = 'Tulis nama tujuannya.';
+    error.hidden = false;
+    $('#goal-name').focus();
+    return;
+  }
+  if (!Number.isFinite(target) || target <= 0) {
+    error.textContent = 'Target harus lebih dari Rp0.';
+    error.hidden = false;
+    $('#goal-target').focus();
+    return;
+  }
+  if (!Number.isFinite(saved) || saved < 0 || saved > target) {
+    error.textContent = 'Terkumpul harus 0 sampai sebesar target.';
+    error.hidden = false;
+    $('#goal-saved').focus();
+    return;
+  }
+  if (!due) {
+    error.textContent = 'Pilih tanggal target.';
+    error.hidden = false;
+    $('#goal-due').focus();
+    return;
+  }
+  state.goals.push({
+    id: `goal-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    name, target: Math.round(target), saved: Math.round(saved), due,
+  });
+  saveState();
+  goalDialog.close();
+  renderGoals();
+  renderHome();
+  toast(`Tujuan ${name} ditambahkan.`);
 });
 
 $('#confirm-cancel').addEventListener('click', () => $('#confirm-dialog').close());
 $('#confirm-ok').addEventListener('click', () => {
+  if (confirmMode === 'goal' && pendingGoalId) {
+    const goal = state.goals.find((g) => g.id === pendingGoalId);
+    state.goals = state.goals.filter((g) => g.id !== pendingGoalId);
+    pendingGoalId = null;
+    confirmMode = 'tx';
+    saveState();
+    renderGoals();
+    renderHome();
+    toast(goal ? `Tujuan ${goal.name} dihapus.` : 'Tujuan dihapus.');
+    return;
+  }
   if (!pendingDeleteId) return;
   cur().transactions = cur().transactions.filter((t) => t.id !== pendingDeleteId);
   pendingDeleteId = null;
@@ -578,6 +819,7 @@ $('#confirm-ok').addEventListener('click', () => {
 $('#reset-seed').addEventListener('click', () => {
   const seeded = freshSeed();
   state.months = seeded.months;
+  state.goals = seeded.goals;
   state.currentMonth = DEFAULT_MONTH;
   saveState();
   filters.type = 'all';
@@ -597,6 +839,7 @@ function renderAll() {
   renderTxList();
   renderBudgets();
   renderReport();
+  renderGoals();
 }
 
 fillCategoryOptions($('#filter-category'), 'all', true);

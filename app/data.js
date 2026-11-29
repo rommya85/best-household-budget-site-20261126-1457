@@ -121,6 +121,17 @@ export const SEED_SEPTEMBER = [
   { id: 'sep-16', type: 'expense', amount: 295000,   category: 'transport', description: 'Servis motor',                  date: '2026-09-27' },
 ];
 
+// Tujuan menabung (v3): tabungan keluarga, bukan aliran bulanan —
+// "terkumpul" adalah total yang sudah disisihkan sejauh ini, terpisah dari
+// sisa bulanan. Per-bulan dihitung kode dari (target - terkumpul) dibagi
+// bulan tersisa sampai tanggal target, dibulatkan ke atas per Rp1.000.
+export const SEED_GOALS = [
+  { id: 'goal-1', name: 'Dana Darurat',        target: 12000000, saved: 7500000, due: '2027-03-31' },
+  { id: 'goal-2', name: 'Pendidikan Anak',     target: 25000000, saved: 6250000, due: '2027-12-31' },
+  { id: 'goal-3', name: 'Liburan Keluarga',    target: 6000000,  saved: 2400000, due: '2027-06-30' },
+  { id: 'goal-4', name: 'DP Motor Baru',       target: 9000000,  saved: 8100000, due: '2027-01-31' },
+];
+
 // Satu objek per bulan: transaksi + anggaran bulan itu.
 export const SEED_MONTHS = {
   '2026-09': { transactions: SEED_SEPTEMBER, budgets: { ...SEED_BUDGETS } },
