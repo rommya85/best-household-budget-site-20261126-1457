@@ -17,7 +17,12 @@ on the device that opens it, kept separately per month.
 
 - **Ringkasan (dashboard)** — total income, total spending, and money left this month;
   a donut chart of spending by category; the five budgets closest to their limit;
-  the five most recent transactions.
+  the five most recent transactions; a compact savings-goals card.
+- **Tujuan (savings goals)** — the money the budget is *for*: Dana Darurat, Pendidikan
+  Anak, Liburan Keluarga, DP Motor Baru — each with a progress bar, a target date,
+  and a computed "sisihkan RpX/bulan" figure (remaining target divided by months left).
+  Deposit money into a goal, add a new goal, or delete one (with confirmation). Goals
+  span months and live in the same localStorage store as the months.
 - **Pindah bulan** — a month switcher in the header moves between September, October,
   and November 2026. Every view, every total, and every budget follows the month
   on screen; each month keeps its own transactions and budgets, and switching
@@ -36,8 +41,10 @@ on the device that opens it, kept separately per month.
 Seed data is three realistic months for a Jakarta household: September (Rp16.800.000 in,
 Rp8.865.000 out), October (Rp17.950.000 in, Rp9.908.000 out), and November
 (Rp18.350.000 in, Rp13.455.000 out, Rp4.895.000 left — with Makan di Luar and Hiburan
-already over budget, so the over-budget states are real, not staged). Everything is
-editable; "Kembalikan data contoh" in the sidebar restores the seed for all three months.
+already over budget, so the over-budget states are real, not staged) — plus four savings
+goals totalling Rp24.250.000 saved toward Rp52.000.000 (Dana Darurat 62%, Pendidikan Anak
+25%, Liburan Keluarga 40%, DP Motor Baru 90%). Everything is editable; "Kembalikan data
+contoh" in the sidebar restores the seed for all three months and all goals.
 
 ## Run it
 
@@ -50,10 +57,10 @@ copies `app/` and `screenshots/` to `/output` and writes `dossier.json`.
 
 ## Files
 
-- `app/index.html` — the site's structure (four views, hash routing)
+- `app/index.html` — the site's structure (five views, hash routing)
 - `app/style.css` — the ledger design system (system fonts only, responsive to phones)
-- `app/main.js` — state, month navigation, routing, rendering, charts, CRUD, localStorage
-- `app/data.js` — seed data: categories, budgets, and transactions for September, October, and November 2026
+- `app/main.js` — state, month navigation, goals, routing, rendering, charts, CRUD, localStorage
+- `app/data.js` — seed data: categories, budgets, and transactions for September, October, and November 2026, plus four savings goals
 - `screenshots/` — real renders of the site running
 - `vendor/makefun-frontend.ts` — vendored make.fun library, unchanged from the kit
 
